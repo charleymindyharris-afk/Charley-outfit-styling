@@ -1,0 +1,170 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Charley H. Outfit Styling</title>
+<style>
+body{margin:0;background:#f8eee5;color:#543d32;font-family:Georgia,serif;padding:20px}
+header{text-align:center;padding:20px}
+h1{font-size:30px}
+h2{color:#875d50}
+button{background:#a87569;color:white;border:0;border-radius:20px;padding:11px 17px;margin:5px;cursor:pointer}
+input,select{padding:11px;border:1px solid #d7b9a9;border-radius:10px;margin:5px;max-width:90%}
+.card{background:#fffaf5;border-radius:15px;padding:15px;margin:12px 0;box-shadow:0 2px 8px #0001}
+img{width:100%;max-height:240px;object-fit:contain;border-radius:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+small{color:#98796b}
+</style>
+</head>
+<body>
+<header>
+<h1>♡ Charley H. ♡</h1>
+<p>Vintage Outfit Styling</p>
+</header>
+
+<div class="card">
+<h2>＋ Add to My Closet</h2>
+<input id="photo" type="file" accept="image/*">
+<br>
+<input id="name" placeholder="Clothing item name">
+<select id="category">
+<option>Tops</option><option>Bottoms</option>
+<option>Dresses</option><option>Shoes</option>
+<option>Accessories</option><option>Outerwear</option>
+</select>
+<br>
+<button onclick="addItem()">Add to Closet</button>
+<p id="message"></p>
+</div>
+
+<div class="card">
+<h2>My Closet</h2>
+<div id="closet" class="grid"></div>
+</div>
+
+<div class="card">
+<h2>♡ Outfit Generator</h2>
+<select id="style">
+<option>Any vintage style</option>
+<option>70s vintage</option>
+<option>90s vintage</option>
+<option>Romantic vintage</option>
+<option>Cottagecore</option>
+<option>Dark academia</option>
+<option>Casual vintage</option>
+</select>
+<br>
+<button onclick="generate()">Create an Outfit</button>
+<div id="outfit"></div>
+</div>
+
+<div class="card">
+<h2>♡ Favorite Outfits</h2>
+<div id="favorites"></div>
+</div>
+
+<script>
+let items=[];
+let favorites=[];
+
+try {
+items=JSON.parse(localStorage.getItem("charleyCloset")||"[]");
+favorites=JSON.parse(localStorage.getItem("charleyFavorites")||"[]");
+} catch(e){}
+
+function save(){
+localStorage.setItem("charleyCloset",JSON.stringify(items));
+localStorage.setItem("charleyFavorites",JSON.stringify(favorites));
+}
+
+function addItem(){
+const file=document.getElementById("photo").files[0];
+const name=document.getElementById("name").value.trim();
+const category=document.getElementById("category").value;
+const message=document.getElementById("message");
+
+if(!file){message.textContent="Please choose a photo first.";return;}
+if(!name){message.textContent="Please enter an item name.";return;}
+
+const reader=new FileReader();
+reader.onload=function(event){
+const img=new Image();
+img.onload=function(){
+const canvas=document.createElement("canvas");
+const scale=Math.min(1,700/img.width,700/img.height);
+canvas.width=img.width*scale;
+canvas.height=img.height*scale;
+canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+const photo=canvas.toDataURL("image/jpeg",0.65);
+items.push({name,category,photo});
+try{
+save();
+render();
+message.textContent="Added to your closet! ♡";
+document.getElementById("name").value="";
+document.getElementById("photo").value="";
+}catch(e){
+items.pop();
+message.textContent="Storage is full. Try a smaller photo.";
+}
+};
+img.src=event.target.result;
+};
+reader.readAsDataURL(file);
+}
+
+function removeItem(index){
+items.splice(index,1);
+save();
+render();
+}
+
+function render(){
+document.getElementById("closet").innerHTML=items.map((item,i)=>`
+<div class="card">
+<img src="${item.photo}">
+<h3>${escapeText(item.name)}</h3>
+<small>${escapeText(item.category)}</small><br>
+<button onclick="removeItem(${i})">Remove</button>
+</div>`).join("")||"Your closet is waiting for its first outfit! ♡";
+
+document.getElementById("favorites").innerHTML=favorites.map(f=>`
+<div class="card">${f.map(x=>escapeText(x)).join(" + ")}</div>
+`).join("")||"Your favorite outfits will appear here.";
+}
+
+function escapeText(s){
+return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function generate(){
+if(!items.length){document.getElementById("outfit").textContent="Add clothes to your closet first!";return;}
+const shuffled=[...items].sort(()=>Math.random()-.5);
+const chosen=[];
+const categories=new Set();
+for(const item of shuffled){
+if(!categories.has(item.category)){
+chosen.push(item);
+categories.add(item.category);
+}
+if(chosen.length===4)break;
+}
+const style=document.getElementById("style").value;
+document.getElementById("outfit").innerHTML=`
+<h3>${escapeText(style)} outfit ♡</h3>
+${chosen.map(x=>`<p>${escapeText(x.name)} — ${escapeText(x.category)}</p>`).join("")}
+<button onclick='favorite(${JSON.stringify(chosen.map(x=>x.name))})'>♡ Save Favorite</button>`;
+}
+
+function favorite(names){
+favorites.push(names);
+save();
+render();
+document.getElementById("outfit").insertAdjacentHTML("beforeend","<p>Saved to favorites! ♡</p>");
+}
+render();
+</script>
+</body>
+</html>
