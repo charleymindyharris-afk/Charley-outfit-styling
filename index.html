@@ -32,8 +32,89 @@ function imageData(file){return new Promise((resolve,reject)=>{const reader=new 
 async function renderCloset(){const el=document.getElementById('closetItems');const items=await allPieces();el.innerHTML='';if(!items.length){el.innerHTML='<p class="empty">Your closet is waiting for its first piece.</p>';return}items.forEach(x=>{const card=document.createElement('article');card.className='item';const img=document.createElement('img');img.src=x.image;img.alt=x.name;const name=document.createElement('strong');name.textContent=x.name;const cat=document.createElement('small');cat.textContent=x.category;const del=document.createElement('button');del.className='btn';del.textContent='Remove';del.onclick=async()=>{await removePiece(x.id);await renderCloset();toast('Removed from your closet')};card.append(img,name,cat,del);el.append(card)})}
 document.getElementById('addForm').addEventListener('submit',async e=>{e.preventDefault();const button=document.getElementById('addButton');const file=document.getElementById('photo').files[0];if(!file){toast('Please choose a photo first');return}if(!file.type.startsWith('image/')){toast('Please choose an image file');return}button.disabled=true;button.textContent='Adding…';try{const image=await imageData(file);await savePiece({name:document.getElementById('itemName').value.trim(),category:document.getElementById('category').value,image,created:Date.now()});e.target.reset();await renderCloset();toast('Added to your closet! ♡')}catch(err){console.error(err);toast('Could not save this photo. Try a smaller image.')}finally{button.disabled=false;button.textContent='＋ Add to Closet'}});
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));if(b.dataset.tab==='favorites')renderFavorites()}));
-let currentOutfit=null;function choose(arr){return arr[Math.floor(Math.random()*arr.length)]}
-document.getElementById('generate').onclick=async()=>{const pieces=await allPieces();if(!pieces.length){document.getElementById('generated').innerHTML='<p class="empty">Add a few pieces to My Closet first, then come back!</p>';return}const cats=['Tops','Bottoms','Dresses','Outerwear','Shoes','Accessories'];const selected=[];const dress=pieces.filter(x=>x.category==='Dresses');if(dress.length&&Math.random()<.35)selected.push(choose(dress));else{for(const c of ['Tops','Bottoms']){const a=pieces.filter(x=>x.category===c);if(a.length)selected.push(choose(a))}}for(const c of ['Outerwear','Shoes','Accessories']){const a=pieces.filter(x=>x.category===c);if(a.length&&Math.random()<.75)selected.push(choose(a))}if(!selected.length)selected.push(choose(pieces));currentOutfit={style:document.getElementById('style').value,occasion:document.getElementById('occasion').value,items:selected};const el=document.getElementById('generated');el.innerHTML='';const box=document.createElement('div');box.className='outfit';const h=document.createElement('h3');h.textContent=currentOutfit.style+' · '+currentOutfit.occasion;box.append(h);selected.forEach(x=>{const line=document.createElement('p');line.textContent=x.name+' — '+x.category;box.append(line)});const save=document.createElement('button');save.className='btn primary';save.textContent='♡ Save this outfit';save.onclick=()=>{const list=JSON.parse(localStorage.getItem('charleySavedOutfits')||'[]');list.push({...currentOutfit,id:Date.now()});localStorage.setItem('charleySavedOutfits',JSON.stringify(list));toast('Outfit saved!');renderFavorites()};box.append(save);el.append(box)};
+let currentOutfit=null;
+function choose(arr){return arr[Math.floor(Math.random()*arr.length)]}
+function itemWords(x){return (x.name||'').toLowerCase()}
+function isLongSleeve(x){return /long sleeve|long-sleeve|turtleneck|thermal/.test(itemWords(x))}
+function isShortSleeve(x){return /\\btee\\b|t-shirt|tee shirt|short sleeve|short-sleeve|graphic tee/.test(itemWords(x))}
+function getColor(x){
+  const colors=['cream','beige','brown','white','black','pink','burgundy','red','orange','yellow','green','olive','blue','navy','purple','gray','grey'];
+  return colors.find(c=>itemWords(x).includes(c))||'neutral';
+}
+function colorScore(a,b){
+  const x=getColor(a),y=getColor(b);
+  if(x===y)return 4;
+  if(x==='neutral'||y==='neutral')return 3;
+  const pairs=[['cream','brown'],['cream','pink'],['cream','blue'],['cream','green'],['beige','brown'],['beige','burgundy'],['pink','brown'],['pink','white'],['blue','white'],['navy','beige'],['green','brown'],['olive','cream'],['burgundy','beige'],['red','navy'],['black','gray'],['black','white'],['purple','cream'],['yellow','blue']];
+  return pairs.some(p=>(p[0]===x&&p[1]===y)||(p[0]===y&&p[1]===x))?4:0;
+}
+function styleScore(x,style){
+  const styles={
+    '70s vintage':['floral','flare','corduroy','suede','boho','brown','denim'],
+    '90s vintage':['denim','plaid','graphic','oversized','black','cardigan'],
+    'Romantic vintage':['lace','floral','ruffle','pink','bow','blouse'],
+    'Cottagecore':['floral','lace','linen','gingham','cream'],
+    'Dark academia':['plaid','brown','black','wool','vest','blazer'],
+    'Casual vintage':['denim','tee','cardigan','sneaker','cotton']
+  };
+  return (styles[style]||[]).filter(k=>itemWords(x).includes(k)).length;
+}
+function outfitScore(a,b,style){return colorScore(a,b)+styleScore(a,style)+styleScore(b,style)}
+document.getElementById('generate').onclick=async()=>{
+  const pieces=await allPieces();
+  const style=document.getElementById('style').value;
+  const occasion=document.getElementById('occasion').value;
+  const get=c=>pieces.filter(x=>x.category===c);
+  const selected=[];
+  if(!pieces.length){document.getElementById('generated').innerHTML='<p class="empty">Add a few pieces to My Closet first, then come back!</p>';return}
+  const dresses=get('Dresses'),tops=get('Tops'),bottoms=get('Bottoms');
+  if(dresses.length&&(!tops.length||!bottoms.length)){selected.push(choose(dresses))}
+  else if(dresses.length&&Math.random()<.25){selected.push(choose(dresses))}
+  else if(tops.length&&bottoms.length){
+    let bestPair=null,bestScore=-1;
+    tops.forEach(t=>bottoms.forEach(b=>{const score=outfitScore(t,b,style);if(score>bestScore){bestScore=score;bestPair=[t,b]}}));
+    if(bestPair)selected.push(...bestPair);
+  }else{if(tops.length)selected.push(choose(tops));if(bottoms.length)selected.push(choose(bottoms))}
+  // Add a coordinated long-sleeve base with a short-sleeve tee over it.
+  if(!selected.some(x=>x.category==='Dresses')){
+    const longSleeves=tops.filter(isLongSleeve),shortSleeves=tops.filter(isShortSleeve);
+    if(longSleeves.length&&shortSleeves.length){
+      let bestLayer=null,bestScore=-1;
+      longSleeves.forEach(long=>shortSleeves.forEach(short=>{
+        const score=colorScore(long,short)+styleScore(long,style)+styleScore(short,style);
+        if(score>bestScore){bestScore=score;bestLayer=[long,short]}
+      }));
+      if(bestLayer){
+        const oldTop=selected.find(x=>x.category==='Tops');
+        if(oldTop)selected.splice(selected.indexOf(oldTop),1);
+        selected.push(...bestLayer);
+      }
+    }
+  }
+  const outerwear=get('Outerwear');
+  if(outerwear.length){
+    const base=selected.find(x=>x.category==='Tops'||x.category==='Dresses'||x.category==='Bottoms')||outerwear[0];
+    const best=outerwear.slice().sort((a,b)=>outfitScore(b,base,style)-outfitScore(a,base,style));
+    selected.push(best[0]);
+  }
+  const shoes=get('Shoes');
+  if(shoes.length){
+    const base=selected[0]||shoes[0];
+    selected.push(shoes.slice().sort((a,b)=>colorScore(b,base)-colorScore(a,base))[0]);
+  }
+  const accessories=get('Accessories');
+  if(accessories.length&&Math.random()<.7)selected.push(choose(accessories));
+  const unique=[...new Map(selected.map(x=>[x.id,x])).values()];
+  currentOutfit={style,occasion,items:unique};
+  const el=document.getElementById('generated');el.innerHTML='';
+  const box=document.createElement('div');box.className='outfit';
+  const heading=document.createElement('h3');heading.textContent=style+' · '+occasion;box.append(heading);
+  unique.forEach(x=>{const line=document.createElement('p');line.textContent=x.name+' — '+x.category;box.append(line)});
+  const explanation=document.createElement('p');explanation.textContent='♡ Matched using color coordination and vintage style.';box.append(explanation);
+  const save=document.createElement('button');save.className='btn primary';save.textContent='♡ Save this outfit';
+  save.onclick=()=>{const list=JSON.parse(localStorage.getItem('charleySavedOutfits')||'[]');list.push({...currentOutfit,id:Date.now()});localStorage.setItem('charleySavedOutfits',JSON.stringify(list));toast('Outfit saved!');renderFavorites()};
+  box.append(save);el.append(box);
+};
 function renderFavorites(){const el=document.getElementById('savedOutfits');const list=JSON.parse(localStorage.getItem('charleySavedOutfits')||'[]');el.innerHTML='';if(!list.length){el.innerHTML='<p class="empty">Your favorite outfits will show up here.</p>';return}list.slice().reverse().forEach(o=>{const box=document.createElement('div');box.className='outfit';const h=document.createElement('h3');h.textContent=o.style+' · '+o.occasion;box.append(h);o.items.forEach(x=>{const p=document.createElement('p');p.textContent=x.name+' — '+x.category;box.append(p)});const del=document.createElement('button');del.className='btn';del.textContent='Remove saved outfit';del.onclick=()=>{const updated=JSON.parse(localStorage.getItem('charleySavedOutfits')||'[]').filter(x=>x.id!==o.id);localStorage.setItem('charleySavedOutfits',JSON.stringify(updated));renderFavorites()};box.append(del);el.append(box)})}
 openDB().then(renderCloset).catch(err=>{console.error(err);toast('Your browser storage could not start. Try a current browser.')});
 </script></body></html>
