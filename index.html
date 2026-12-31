@@ -14,7 +14,14 @@
 <nav class="tabs"><button class="active" data-tab="closet">My Closet</button><button data-tab="outfits">Create an Outfit</button><button data-tab="favorites">Saved Outfits</button></nav>
 <section id="closet" class="panel active">
 <div class="paper"><h2>Add a piece to your closet</h2>
-<form id="addForm"><div class="row"><div><label for="itemName">Item name</label><input id="itemName" placeholder="e.g. Floral cardigan" required maxlength="60"></div><div><label for="category">Category</label><select id="category"><option>Tops</option><option>Bottoms</option><option<script>\nconst API='https://api.charleyharris.com';
+<form id="addForm"><div class="row"><div><label for="itemName">Item name</label><input id="itemName" placeholder="e.g. Floral cardigan" required maxlength="60"></div><div><label for="category">Category</label><select id="category"><option>Tops</option><option>Bottoms</option><option>Dresses</option><option>Outerwear</option><option>Shoes</option><option>Accessories</option><option>Bags</option></select></div></div>
+<label for="photo">Choose a photo</label><input id="photo" type="file" accept="image/*" required><p class="hint">Choose an image from your device. Your closet is saved in this browser on this device.</p><button class="btn primary" type="submit" id="addButton">＋ Add to Closet</button></form></div>
+<div class="paper"><h2>Your pieces</h2><div id="closetItems" class="items"><p class="empty">Your closet is waiting for its first piece.</p></div></div>
+</section>
+<section id="outfits" class="panel"><div class="paper"><h2>Create an outfit</h2><div class="row"><div><label for="style">Vintage mood</label><select id="style"><option>70s vintage</option><option>90s vintage</option><option>Romantic vintage</option><option>Cottagecore</option><option>Dark academia</option><option>Casual vintage</option></select></div><div><label for="occasion">Occasion</label><select id="occasion"><option>Everyday</option><option>School</option><option>Going out</option><option>Cozy day</option><option>Special occasion</option></select></div></div><button class="btn primary" id="generate">✨ Make me an outfit</button><div id="generated"></div></div></section>
+<section id="favorites" class="panel"><div class="paper"><h2>Saved outfits</h2><div id="savedOutfits"></div></div></section>
+</div></div></main><div id="toast" class="toast"></div>
+<script>\nconst API='https://api.charleyharris.com';
 let currentUser=null;
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
 async function api(path,options={}){const res=await fetch(API+path,{...options,credentials:'include',headers:{...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(options.headers||{})}});const data=res.headers.get('content-type')?.includes('application/json')?await res.json():null;if(!res.ok)throw new Error(data?.error||'Something went wrong.');return data||{}}
@@ -132,4 +139,5 @@ document.getElementById('generate').onclick=async()=>{
   box.append(save);el.append(box);
 };
 async function renderFavorites(){const el=document.getElementById('savedOutfits');el.innerHTML='<p class="empty">Loading saved outfits…</p>';try{const data=await api('/api/outfits');const list=data.outfits||[];el.innerHTML='';if(!list.length){el.innerHTML='<p class="empty">Your favorite outfits will show up here.</p>';return}list.forEach(o=>{const outfit=o.outfit||{};const box=document.createElement('div');box.className='outfit';const h=document.createElement('h3');h.textContent=(outfit.style||'Saved outfit')+' · '+(outfit.occasion||'');box.append(h);(outfit.items||[]).forEach(x=>{const p=document.createElement('p');p.textContent=(x.name||'Clothing item')+' — '+(x.category||'');box.append(p)});const del=document.createElement('button');del.className='btn';del.textContent='Remove saved outfit';del.onclick=async()=>{del.disabled=true;try{await api('/api/outfits/'+encodeURIComponent(o.id),{method:'DELETE'});await renderFavorites();toast('Saved outfit removed')}catch(err){toast(err.message||'Could not remove outfit');del.disabled=false}};box.append(del);el.append(box)})}catch(err){el.innerHTML='<p class="empty">Could not load saved outfits. Please sign in again.</p>';toast(err.message||'Could not load saved outfits')}}
-checkSession();\n</script></body></html>
+checkSession();
+</script></body></html>
