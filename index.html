@@ -38,7 +38,7 @@ document.getElementById('addForm').addEventListener('submit',async e=>{e.prevent
 document.getElementById('createUserForm').addEventListener('submit',async e=>{e.preventDefault();const status=document.getElementById('createUserStatus');status.textContent='Creating account…';try{const data=await api('/api/admin/users',{method:'POST',body:JSON.stringify({username:document.getElementById('newUsername').value.trim(),email:document.getElementById('newEmail').value.trim(),password:document.getElementById('newPassword').value})});e.target.reset();status.textContent='Created '+data.user.username+' — share their temporary password privately.'}catch(err){status.textContent=err.message}});
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));if(b.dataset.tab==='favorites')renderFavorites()}));
 let currentOutfit=null;
-function choose(arr){return arr[Math.floor(Math.random()*arr.length)]}
+function choose(arr){return arr[0]||null}
 function itemWords(x){return (x.name||'').toLowerCase()}
 function isLongSleeve(x){return /long sleeve|long-sleeve|turtleneck|thermal/.test(itemWords(x))}
 function isShortSleeve(x){return /\btee\b|t-shirt|tee shirt|short sleeve|short-sleeve|graphic tee/.test(itemWords(x))}
@@ -73,7 +73,7 @@ function variedPick(pool,scoreFn,used){
   const scored=choices.map(item=>({item,score:scoreFn(item)}));
   const high=Math.max(...scored.map(x=>x.score));
   const nearBest=scored.filter(x=>x.score>=high-2);
-  return choose(nearBest).item;
+  nearBest.sort((a,b)=>b.score-a.score||String(a.item.id).localeCompare(String(b.item.id)));return nearBest[0].item;
 }
 function hairPairing(style,selected){
   const ideas={
@@ -93,21 +93,20 @@ function buildOutfit(pieces,style){
   const tops=get('Tops'),bottoms=get('Bottoms'),dresses=get('Dresses');
   const used=new Set(),selected=[];
   const use=x=>{if(x&&!used.has(x.id)){selected.push(x);used.add(x.id)}};
-  const dressMode=dresses.length&&(!tops.length||!bottoms.length||Math.random()<0.28);
+  const bestTop=tops.reduce((m,x)=>Math.max(m,styleScore(x,style)),0);const bestBottom=bottoms.reduce((m,x)=>Math.max(m,styleScore(x,style)),0);const bestDress=dresses.reduce((m,x)=>Math.max(m,styleScore(x,style)),0);const dressMode=dresses.length&&(!tops.length||!bottoms.length||bestDress>=bestTop+bestBottom+2);
   if(dressMode){use(variedPick(dresses,x=>styleScore(x,style),used))}
   else{
     const longTops=tops.filter(isLongSleeve),shortTops=tops.filter(isShortSleeve);
     const canLayer=longTops.length&&shortTops.length;
-    const layerMode=canLayer&&Math.random()<0.38;
+    const layerMode=!!canLayer;
     if(layerMode){
       const pairs=[];
       longTops.forEach(long=>shortTops.forEach(short=>{
         if(long.id!==short.id){const fit=layerCompatibility(long,short);if(fit>=4)pairs.push({long,short,score:fit+styleScore(long,style)+styleScore(short,style)});}
       }));
       if(pairs.length){
-        const topScore=Math.max(...pairs.map(p=>p.score));
-        const options=pairs.filter(p=>p.score>=topScore-2);
-        const pair=choose(options);
+        pairs.sort((a,b)=>b.score-a.score||String(a.long.id).localeCompare(String(b.long.id))||String(a.short.id).localeCompare(String(b.short.id)));
+        const pair=pairs[0];
         use(pair.long);use(pair.short);
       }
     }else if(tops.length){
@@ -121,11 +120,11 @@ function buildOutfit(pieces,style){
   }
   const base=selected[0];
   const outerwear=get('Outerwear');
-  if(outerwear.length&&Math.random()<0.72)use(variedPick(outerwear,x=>styleScore(x,style)+(base?colorScore(x,base):0),used));
+  if(outerwear.length)use(variedPick(outerwear,x=>styleScore(x,style)+(base?colorScore(x,base):0),used));
   const shoes=get('Shoes');
   if(shoes.length)use(variedPick(shoes,x=>base?colorScore(x,base):0,used));
   const accessories=[...get('Accessories'),...get('Bags')];
-  if(accessories.length&&Math.random()<0.78)use(variedPick(accessories,x=>styleScore(x,style)+(base?colorScore(x,base):0),used));
+  if(accessories.length)use(variedPick(accessories,x=>styleScore(x,style)+(base?colorScore(x,base):0),used));
   return selected;
 }
 document.getElementById('generate').onclick=async()=>{
@@ -133,12 +132,7 @@ document.getElementById('generate').onclick=async()=>{
   const style=document.getElementById('style').value;
   const occasion=document.getElementById('occasion').value;
   if(!pieces.length){document.getElementById('generated').innerHTML='<p class="empty">Add a few pieces to My Closet first, then come back!</p>';return}
-  let selected=[],signature='';
-  for(let attempt=0;attempt<35;attempt++){
-    const candidate=buildOutfit(pieces,style);
-    const key=candidate.map(x=>x.id).sort().join('|');
-    if(candidate.length&&(!recentOutfitKeys.includes(key)||attempt===34)){selected=candidate;signature=key;break}
-  }
+  const selected=buildOutfit(pieces,style);const signature=selected.map(x=>x.id).sort().join('|');
   if(!selected.length){document.getElementById('generated').innerHTML='<p class="empty">Add a few more different pieces to unlock more outfit combinations.</p>';return}
   recentOutfitKeys.unshift(signature);
   recentOutfitKeys=recentOutfitKeys.slice(0,18);
@@ -147,7 +141,7 @@ document.getElementById('generate').onclick=async()=>{
   const box=document.createElement('div');box.className='outfit';
   const heading=document.createElement('h3');heading.textContent=style+' · '+occasion;box.append(heading);
   const piecesGrid=document.createElement('div');piecesGrid.className='outfit-pieces';selected.forEach(x=>{const card=document.createElement('div');card.className='outfit-piece';if(x.image){const img=document.createElement('img');img.src=x.image;img.alt=x.name;card.append(img)}const name=document.createElement('strong');name.textContent=x.name;const cat=document.createElement('small');cat.textContent=x.category;card.append(name,cat);piecesGrid.append(card)});box.append(piecesGrid);if(selected.some(isLongSleeve)&&selected.some(isShortSleeve)){const note=document.createElement('p');note.className='layer-note';note.textContent='Layering check: the long-sleeve piece is the base, with the short-sleeve piece over it. Bulky base layers are avoided.';box.append(note)}
-  const explanation=document.createElement('p');explanation.textContent='♡ A fresh combination, chosen to coordinate colors and vintage style.';box.append(explanation);
+  const explanation=document.createElement('p');explanation.textContent='♡ Thoughtfully matched for colour, style, layering and finishing details — no random picks.';box.append(explanation);
   const hair=document.createElement('p');hair.className='layer-note';hair.textContent='Hair idea: '+hairPairing(style,selected);box.append(hair);const save=document.createElement('button');save.className='btn primary';save.textContent='♡ Save this outfit';
   save.onclick=async()=>{try{await api('/api/outfits',{method:'POST',body:JSON.stringify({outfit:currentOutfit})});toast('Outfit saved to your account!');await renderFavorites()}catch(err){toast(err.message||'Could not save outfit')}};
   box.append(save);el.append(box);
