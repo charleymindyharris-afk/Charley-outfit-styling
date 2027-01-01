@@ -88,51 +88,31 @@ function hairPairing(style,selected){
   const hairItem=selected.find(x=>/hair|ribbon|bow|scrunchie|clip|headband|scarf/.test(itemWords(x)));
   return choose(pool)+(hairItem?' · Pair it with your '+hairItem.name+'.':'');
 }
-function buildOutfit(pieces,style){
-  const get=c=>pieces.filter(x=>x.category===c);
-  const tops=get('Tops'),bottoms=get('Bottoms'),dresses=get('Dresses');
-  const used=new Set(),selected=[];
-  const use=x=>{if(x&&!used.has(x.id)){selected.push(x);used.add(x.id)}};
-  const bestTop=tops.reduce((m,x)=>Math.max(m,styleScore(x,style)),0);const bestBottom=bottoms.reduce((m,x)=>Math.max(m,styleScore(x,style)),0);const bestDress=dresses.reduce((m,x)=>Math.max(m,styleScore(x,style)),0);const dressMode=dresses.length&&(!tops.length||!bottoms.length||bestDress>=bestTop+bestBottom+2);
-  if(dressMode){use(variedPick(dresses,x=>styleScore(x,style),used))}
-  else{
-    const longTops=tops.filter(isLongSleeve),shortTops=tops.filter(isShortSleeve);
-    const canLayer=longTops.length&&shortTops.length;
-    const layerMode=!!canLayer;
-    if(layerMode){
-      const pairs=[];
-      longTops.forEach(long=>shortTops.forEach(short=>{
-        if(long.id!==short.id){const fit=layerCompatibility(long,short);if(fit>=4)pairs.push({long,short,score:fit+styleScore(long,style)+styleScore(short,style)});}
-      }));
-      if(pairs.length){
-        pairs.sort((a,b)=>b.score-a.score||String(a.long.id).localeCompare(String(b.long.id))||String(a.short.id).localeCompare(String(b.short.id)));
-        const pair=pairs[0];
-        use(pair.long);use(pair.short);
-      }
-    }else if(tops.length){
-      use(variedPick(tops,x=>styleScore(x,style),used));
-    }
-    if(bottoms.length){
-      const base=selected[0];
-      use(variedPick(bottoms,x=>styleScore(x,style)+(base?colorScore(base,x):0),used));
-    }
-    if(!selected.length&&dresses.length)use(variedPick(dresses,x=>styleScore(x,style),used));
-  }
-  const base=selected[0];
-  const outerwear=get('Outerwear');
-  if(outerwear.length)use(variedPick(outerwear,x=>styleScore(x,style)+(base?colorScore(x,base):0),used));
-  const shoes=get('Shoes');
-  if(shoes.length)use(variedPick(shoes,x=>base?colorScore(x,base):0,used));
-  const accessories=[...get('Accessories'),...get('Bags')];
-  if(accessories.length)use(variedPick(accessories,x=>styleScore(x,style)+(base?colorScore(x,base):0),used));
-  return selected;
+function occasionScore(x,occasion){const w=itemWords(x);const rules={'Everyday':['denim','tee','cotton','cardigan','sneaker','casual'],'School':['cardigan','sweater','vest','shirt','jeans','trouser','sneaker','loafer','backpack'],'Going out':['blouse','skirt','dress','jacket','boot','bag','lace','velvet'],'Cozy day':['sweater','cardigan','hoodie','knit','soft','jeans','sneaker'],'Special occasion':['dress','blouse','skirt','heels','boot','jewelry','lace','velvet','blazer']};return (rules[occasion]||rules.Everyday).filter(k=>w.includes(k)).length*2}
+function styleInspiration(style){const notes={'70s vintage':'Earthy tones, flares, corduroy, suede textures, relaxed blouses and warm accessories.','90s vintage':'Layered fitted tops, baby tees, plaid, denim, cardigans and simple accessories.','Romantic vintage':'Soft blouses, lace, ruffles, ribbons, delicate details and gentle colour pairings.','Cottagecore':'Floral or gingham details, natural textures, soft layers, earthy colours and practical boots.','Dark academia':'Shirts, sweater vests, plaid, tailored trousers or skirts, deep neutrals and structured layers.','Casual vintage':'Easy denim, tees, cardigans, relaxed layers and comfortable shoes with a retro feel.'};return notes[style]||'A coordinated vintage-inspired look.'}
+function buildOutfit(pieces,style,occasion){
+ const get=cat=>pieces.filter(x=>x.category===cat),tops=get('Tops'),bottoms=get('Bottoms'),dresses=get('Dresses'),used=new Set(),selected=[];
+ const score=x=>styleScore(x,style)*3+occasionScore(x,occasion),use=x=>{if(x&&!used.has(x.id)){selected.push(x);used.add(x.id)}};
+ const bestDress=dresses.reduce((m,x)=>Math.max(m,score(x)),-999),bestTop=tops.reduce((m,x)=>Math.max(m,score(x)),-999),bestBottom=bottoms.reduce((m,x)=>Math.max(m,score(x)),-999);
+ const dressMode=dresses.length&&(!tops.length||!bottoms.length||bestDress>=bestTop+bestBottom+1);
+ if(dressMode)use(variedPick(dresses,score,used));else{
+  const pairs=[];tops.filter(isLongSleeve).forEach(long=>tops.filter(isShortSleeve).forEach(short=>{if(long.id!==short.id){const fit=layerCompatibility(long,short),total=fit+score(long)+score(short);if(fit>=4)pairs.push({long,short,score:total})}}));
+  pairs.sort((a,b)=>b.score-a.score);if(pairs.length&&pairs[0].score>=score(tops[0]||{})+2){use(pairs[0].long);use(pairs[0].short)}else if(tops.length)use(variedPick(tops,score,used));
+  const base=selected[0];if(bottoms.length)use(variedPick(bottoms,x=>score(x)+(base?colorScore(base,x)*2:0),used));if(!selected.length&&dresses.length)use(variedPick(dresses,score,used));
+ }
+ const base=selected[0],outer=get('Outerwear'),shoes=get('Shoes'),extras=[...get('Accessories'),...get('Bags')];
+ if(outer.length)use(variedPick(outer,x=>score(x)+(base?colorScore(x,base)*2:0),used));
+ if(shoes.length)use(variedPick(shoes,x=>score(x)+(base?colorScore(x,base)*2:0),used));
+ if(extras.length)use(variedPick(extras,x=>score(x)+(base?colorScore(x,base)*2:0),used));
+ return selected;
 }
+function outfitReason(items,style,occasion){const colours=[...new Set(items.map(getColor).filter(x=>x!=='neutral'))],layers=items.some(isLongSleeve)&&items.some(isShortSleeve);let s='This outfit follows '+style+' inspiration: '+styleInspiration(style)+' It was chosen for '+occasion.toLowerCase()+' using the style clues in your item names and categories.';if(colours.length)s+=' The colours '+colours.join(', ')+' create a coordinated palette.';if(layers)s+=' The long-sleeve layer sits underneath the short-sleeve top.';if(items.some(x=>x.category==='Shoes'))s+=' The shoes help make the outfit feel finished and suitable for going out.';if(items.some(x=>x.category==='Accessories'||x.category==='Bags'))s+=' The accessory adds a finishing detail.';return s}
 document.getElementById('generate').onclick=async()=>{
   const pieces=await allPieces();
   const style=document.getElementById('style').value;
   const occasion=document.getElementById('occasion').value;
   if(!pieces.length){document.getElementById('generated').innerHTML='<p class="empty">Add a few pieces to My Closet first, then come back!</p>';return}
-  const selected=buildOutfit(pieces,style);const signature=selected.map(x=>x.id).sort().join('|');
+  const selected=buildOutfit(pieces,style,occasion);const signature=selected.map(x=>x.id).sort().join('|');
   if(!selected.length){document.getElementById('generated').innerHTML='<p class="empty">Add a few more different pieces to unlock more outfit combinations.</p>';return}
   recentOutfitKeys.unshift(signature);
   recentOutfitKeys=recentOutfitKeys.slice(0,18);
@@ -141,7 +121,7 @@ document.getElementById('generate').onclick=async()=>{
   const box=document.createElement('div');box.className='outfit';
   const heading=document.createElement('h3');heading.textContent=style+' · '+occasion;box.append(heading);
   const piecesGrid=document.createElement('div');piecesGrid.className='outfit-pieces';selected.forEach(x=>{const card=document.createElement('div');card.className='outfit-piece';if(x.image){const img=document.createElement('img');img.src=x.image;img.alt=x.name;card.append(img)}const name=document.createElement('strong');name.textContent=x.name;const cat=document.createElement('small');cat.textContent=x.category;card.append(name,cat);piecesGrid.append(card)});box.append(piecesGrid);if(selected.some(isLongSleeve)&&selected.some(isShortSleeve)){const note=document.createElement('p');note.className='layer-note';note.textContent='Layering check: the long-sleeve piece is the base, with the short-sleeve piece over it. Bulky base layers are avoided.';box.append(note)}
-  const explanation=document.createElement('p');explanation.textContent='♡ Thoughtfully matched for colour, style, layering and finishing details — no random picks.';box.append(explanation);
+  const explanation=document.createElement('p');explanation.textContent='Why it works: '+outfitReason(selected,style,occasion);box.append(explanation);
   const hair=document.createElement('p');hair.className='layer-note';hair.textContent='Hair idea: '+hairPairing(style,selected);box.append(hair);const save=document.createElement('button');save.className='btn primary';save.textContent='♡ Save this outfit';
   save.onclick=async()=>{try{await api('/api/outfits',{method:'POST',body:JSON.stringify({outfit:currentOutfit})});toast('Outfit saved to your account!');await renderFavorites()}catch(err){toast(err.message||'Could not save outfit')}};
   box.append(save);el.append(box);
