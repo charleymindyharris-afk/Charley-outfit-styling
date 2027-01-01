@@ -42,7 +42,11 @@ function choose(arr){return arr[0]||null}
 function itemWords(x){return (x.name||'').toLowerCase()}
 function isLongSleeve(x){return /long sleeve|long-sleeve|turtleneck|thermal/.test(itemWords(x))}
 function isShortSleeve(x){return /\btee\b|t-shirt|tee shirt|short sleeve|short-sleeve|graphic tee/.test(itemWords(x))}
-function layerCompatibility(base,outer){const b=itemWords(base),o=itemWords(outer);if(/hoodie|sweater|jumper|chunky knit|coat|puffer|heavy jacket/.test(b))return -5;let score=2;if(/fitted|ribbed|thermal|turtleneck|thin|lightweight|long sleeve/.test(b))score+=2;if(/oversized|loose|relaxed|graphic|tee|t-shirt|short sleeve/.test(o))score+=2;if(/cardigan|sweater|hoodie|coat|puffer|blazer/.test(o))score-=4;if(/tight|fitted/.test(o))score-=1;return score+colorScore(base,outer)}
+function isBulky(x){return /\bchunky\b|bulky|thick knit|heavy knit|thick sweater|oversized sweater|puffer|sherpa/.test(itemWords(x))}
+function isTightOrFitted(x){return /\btight\b|fitted|skinny fit|bodycon|slim fit|snug/.test(itemWords(x))}
+function isLooseOrBaggy(x){return /baggy|loose|relaxed|wide-leg|wide leg|oversized|roomy|flowy|draped/.test(itemWords(x))}
+function fitBalanceScore(a,b){const aw=itemWords(a),bw=itemWords(b);let score=0;if(isTightOrFitted(a)&&isLooseOrBaggy(b))score+=7;if(isTightOrFitted(b)&&isLooseOrBaggy(a))score+=7;if(isBulky(a)||isBulky(b))score-=2;if(/cropped|baby tee|fitted tee/.test(aw)&&/high-waisted|high waisted|baggy|wide-leg|wide leg|relaxed/.test(bw))score+=3;return score}
+function layerCompatibility(base,outer){const b=itemWords(base),o=itemWords(outer);if(isBulky(base)||isBulky(outer))return -10;if(/hoodie|sweater|jumper|coat|puffer|heavy jacket/.test(b))return -8;let score=2;if(/fitted|ribbed|thermal|turtleneck|thin|lightweight|long sleeve/.test(b))score+=3;if(/oversized|loose|relaxed|graphic|tee|t-shirt|short sleeve/.test(o))score+=3;if(/cardigan|sweater|hoodie|coat|puffer|blazer/.test(o))score-=4;if(/tight|fitted/.test(o))score-=2;return score+colorScore(base,outer)}
 function getColor(x){
   const colors=['cream','beige','brown','white','black','pink','burgundy','red','orange','yellow','green','olive','blue','navy','purple','gray','grey'];
   return colors.find(c=>itemWords(x).includes(c))||'neutral';
@@ -154,9 +158,9 @@ function buildOutfit(pieces,style,occasion){
  const bestDress=dresses.reduce((m,x)=>Math.max(m,score(x)),-999),bestTop=tops.reduce((m,x)=>Math.max(m,score(x)),-999),bestBottom=bottoms.reduce((m,x)=>Math.max(m,score(x)),-999);
  const dressMode=dresses.length&&(!tops.length||!bottoms.length||bestDress>=bestTop+bestBottom+1);
  if(dressMode)use(variedPick(dresses,score,used));else{
-  const pairs=[];tops.filter(isLongSleeve).forEach(long=>tops.filter(isShortSleeve).forEach(short=>{if(long.id!==short.id){const fit=layerCompatibility(long,short),total=fit+score(long)+score(short);if(fit>=4)pairs.push({long,short,score:total})}}));
+  const pairs=[];tops.filter(isLongSleeve).forEach(long=>tops.filter(isShortSleeve).forEach(short=>{if(long.id!==short.id){const fit=layerCompatibility(long,short),total=fit+score(long)+score(short)+fitBalanceScore(long,short);if(fit>=4)pairs.push({long,short,score:total})}}));
   pairs.sort((a,b)=>b.score-a.score);if(pairs.length&&pairs[0].score>=score(tops[0]||{})+2){use(pairs[0].long);use(pairs[0].short)}else if(tops.length)use(variedPick(tops,score,used));
-  const base=selected[0];if(bottoms.length)use(variedPick(bottoms,x=>score(x)+(base?colorScore(base,x)*2:0),used));if(!selected.length&&dresses.length)use(variedPick(dresses,score,used));
+  const base=selected[0];if(bottoms.length)use(variedPick(bottoms,x=>score(x)+(base?colorScore(base,x)*2+fitBalanceScore(base,x):0),used));if(!selected.length&&dresses.length)use(variedPick(dresses,score,used));
  }
  const base=selected[0],outer=get('Outerwear'),shoes=get('Shoes'),extras=[...get('Accessories'),...get('Bags')];
  if(outer.length)use(variedPick(outer,x=>score(x)+(base?colorScore(x,base)*2:0),used));
