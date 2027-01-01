@@ -162,7 +162,7 @@ function buildOutfit(pieces,style,occasion){
  const bestDress=dresses.reduce((m,x)=>Math.max(m,score(x)),-999),bestTop=tops.reduce((m,x)=>Math.max(m,score(x)),-999),bestBottom=bottoms.reduce((m,x)=>Math.max(m,score(x)),-999);
  const dressMode=dresses.length&&(!tops.length||!bottoms.length||bestDress>=bestTop+bestBottom+1);
  if(dressMode)use(variedPick(dresses,score,used));else{
-  const pairs=[];tops.filter(x=>isLayerMarked(x)&&isLongSleeve(x)).forEach(long=>tops.filter(x=>isLayerMarked(x)&&isShortSleeve(x)).forEach(short=>{if(long.id!==short.id){const fit=layerCompatibility(long,short),total=fit+score(long)+score(short)+fitBalanceScore(long,short);if(fit>=4)pairs.push({long,short,score:total})}}));
+  const pairs=[];tops.filter(isLongSleeve).forEach(long=>tops.filter(isShortSleeve).forEach(short=>{if(long.id!==short.id&&(isLayerMarked(long)||isLayerMarked(short))){const fit=layerCompatibility(long,short),total=fit+score(long)+score(short)+fitBalanceScore(long,short);if(fit>=4)pairs.push({long,short,score:total})}}));
   pairs.sort((a,b)=>b.score-a.score);if(pairs.length&&pairs[0].score>=score(tops[0]||{})+2){use(pairs[0].long);use(pairs[0].short)}else if(tops.length)use(variedPick(tops,score,used));
   const base=selected[0];if(bottoms.length)use(variedPick(bottoms,x=>score(x)+(base?colorScore(base,x)*2+fitBalanceScore(base,x):0),used));if(!selected.length&&dresses.length)use(variedPick(dresses,score,used));
  }
