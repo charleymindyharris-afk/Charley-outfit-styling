@@ -62,6 +62,8 @@ small{color:#98796b}
 
 <div class="card">
 <h2>♡ Favorite Outfits</h2>
+<button id="exportBackup" type="button">Download my closet backup</button>
+<p id="exportStatus" aria-live="polite"></p>
 <div id="favorites"></div>
 </div>
 
@@ -135,6 +137,53 @@ document.getElementById("favorites").innerHTML=favorites.map(f=>`
 `).join("")||"Your favorite outfits will appear here.";
 }
 
+async function exportOldCloset(){
+ const status=document.getElementById("exportStatus"),button=document.getElementById("exportBackup");
+ button.disabled=true;status.textContent="Collecting your closet and favorites…";
+ try{
+  const pieces=[];
+  const addPiece=(x)=>{
+   if(!x||typeof x!=="object")return;
+   const image=x.image||x.photo||x.dataUrl||x.dataURL;
+   if(typeof image!=="string"||!image.startsWith("data:image/"))return;
+   const piece={name:String(x.name||"Clothing item"),category:String(x.category||"Accessories"),image};
+   if(x.created)piece.created=x.created;
+   const duplicate=pieces.some(p=>p.name===piece.name&&p.category===piece.category&&p.image===piece.image);
+   if(!duplicate)pieces.push(piece);
+  };
+  try{const local=JSON.parse(localStorage.getItem("charleyCloset")||"[]");if(Array.isArray(local))local.forEach(addPiece)}catch(e){}
+  try{
+   const db=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open("charleyVintageCloset");
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+   });
+   if(db.objectStoreNames.contains("pieces")){
+    const rows=await new Promise((resolve,reject)=>{
+     const tx=db.transaction("pieces","readonly"),req=tx.objectStore("pieces").getAll();
+     req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);
+    });
+    rows.forEach(addPiece);
+   }
+   db.close();
+  }catch(e){}
+  let savedOutfits=[];
+  try{
+   const oldFavorites=JSON.parse(localStorage.getItem("charleyFavorites")||"[]");
+   if(Array.isArray(oldFavorites))oldFavorites.forEach((f)=>savedOutfits.push(Array.isArray(f)?{style:"Imported favorite",occasion:"",items:f.map(name=>({name:String(name),category:""}))}:f));
+  }catch(e){}
+  try{
+   const oldSaved=JSON.parse(localStorage.getItem("charleySavedOutfits")||"[]");
+   if(Array.isArray(oldSaved))oldSaved.forEach(f=>savedOutfits.push(f));
+  }catch(e){}
+  const backup={format:"charley-closet-backup-v1",exportedAt:new Date().toISOString(),pieces,savedOutfits};
+  const blob=new Blob([JSON.stringify(backup)],{type:"application/json"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="charley-closet-backup.json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  status.textContent="Backup created: "+pieces.length+" clothing items and "+savedOutfits.length+" saved outfits. Keep this file for the new app.";
+ }catch(e){status.textContent="Could not create the backup: "+(e.message||"unknown error")}
+ finally{button.disabled=false}
+}
+document.getElementById("exportBackup").addEventListener("click",exportOldCloset);
 function escapeText(s){
 return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
