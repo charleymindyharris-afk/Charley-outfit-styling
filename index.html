@@ -159,16 +159,30 @@ function styleInspiration(style){const notes={'70s vintage':'Bohemian freedom, d
 function buildOutfit(pieces,style,occasion){
  const get=cat=>pieces.filter(x=>x.category===cat),tops=get('Tops'),bottoms=get('Bottoms'),dresses=get('Dresses'),used=new Set(),selected=[];
  const score=x=>styleScore(x,style)*3+occasionScore(x,occasion,style),use=x=>{if(x&&!used.has(x.id)){selected.push(x);used.add(x.id)}};
+ const marked=pieces.filter(isLayerMarked),markedTops=marked.filter(x=>x.category==='Tops'),markedOuter=marked.filter(x=>x.category==='Outerwear');
+ const pairCandidates=[];
+ tops.filter(isLongSleeve).forEach(long=>tops.filter(isShortSleeve).forEach(short=>{if(long.id!==short.id&&(isLayerMarked(long)||isLayerMarked(short))){const fit=layerCompatibility(long,short);if(fit>=4)pairCandidates.push({long,short,score:fit+score(long)+score(short)+fitBalanceScore(long,short)})}}));
+ pairCandidates.sort((a,b)=>b.score-a.score);
+ const bestMarkedTop=markedTops.slice().sort((a,b)=>score(b)-score(a))[0];
+ const bestMarkedOuter=markedOuter.filter(x=>!isBulky(x)).sort((a,b)=>score(b)-score(a))[0];
+ const bestPair=pairCandidates[0];
  const bestDress=dresses.reduce((m,x)=>Math.max(m,score(x)),-999),bestTop=tops.reduce((m,x)=>Math.max(m,score(x)),-999),bestBottom=bottoms.reduce((m,x)=>Math.max(m,score(x)),-999);
- const dressMode=dresses.length&&(!tops.length||!bottoms.length||bestDress>=bestTop+bestBottom+1);
- if(dressMode)use(variedPick(dresses,score,used));else{
-  const pairs=[];tops.filter(isLongSleeve).forEach(long=>tops.filter(isShortSleeve).forEach(short=>{if(long.id!==short.id&&(isLayerMarked(long)||isLayerMarked(short))){const fit=layerCompatibility(long,short),total=fit+score(long)+score(short)+fitBalanceScore(long,short);if(fit>=4)pairs.push({long,short,score:total})}}));
-  pairs.sort((a,b)=>b.score-a.score);if(pairs.length&&pairs[0].score>=score(tops[0]||{})+2){use(pairs[0].long);use(pairs[0].short)}else if(tops.length)use(variedPick(tops,score,used));
-  const base=selected[0];if(bottoms.length)use(variedPick(bottoms,x=>score(x)+(base?colorScore(base,x)*2+fitBalanceScore(base,x):0),used));if(!selected.length&&dresses.length)use(variedPick(dresses,score,used));
+ const dressMode=!marked.length&&dresses.length&&(!tops.length||!bottoms.length||bestDress>=bestTop+bestBottom+1);
+ if(dressMode)use(variedPick(dresses,score,used));
+ else{
+   if(bestPair){use(bestPair.long);use(bestPair.short)}
+   else if(bestMarkedTop)use(bestMarkedTop);
+   else if(tops.length)use(variedPick(tops,score,used));
+   const base=selected[0];
+   if(bottoms.length)use(variedPick(bottoms,x=>score(x)+(base?colorScore(base,x)*2+fitBalanceScore(base,x):0),used));
+   if(!selected.length&&dresses.length)use(variedPick(dresses,score,used));
  }
  const base=selected[0],outer=get('Outerwear'),shoes=get('Shoes'),extras=[...get('Accessories'),...get('Bags')];
- const safeOuter=outer.filter(x=>isLayerMarked(x)&&!isBulky(x)&&!(base&&isTightOrFitted(base)&&/chunky|bulky|thick knit|heavy knit|thick sweater|oversized sweater|puffer|sherpa|heavy coat/.test(itemWords(x))));
- if(safeOuter.length)use(variedPick(safeOuter,x=>score(x)+(base?colorScore(x,base)*2+fitBalanceScore(base,x):0),used));
+ if(bestMarkedOuter&&!(base&&isTightOrFitted(base)&&isBulky(bestMarkedOuter)))use(bestMarkedOuter);
+ else{
+   const safeOuter=outer.filter(x=>!isLayerMarked(x)&&!isBulky(x)&&!(base&&isTightOrFitted(base)&&/chunky|bulky|thick knit|heavy knit|thick sweater|oversized sweater|puffer|sherpa|heavy coat/.test(itemWords(x))));
+   if(safeOuter.length)use(variedPick(safeOuter,x=>score(x)+(base?colorScore(x,base)*2+fitBalanceScore(base,x):0),used));
+ }
  if(shoes.length)use(variedPick(shoes,x=>score(x)+(base?colorScore(x,base)*2:0),used));
  if(extras.length)use(variedPick(extras,x=>score(x)+(base?colorScore(x,base)*2:0),used));
  return selected;
