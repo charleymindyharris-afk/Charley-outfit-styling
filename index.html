@@ -15,7 +15,7 @@
 <section id="closet" class="panel active">
 <div class="paper"><h2>Add a piece to your closet</h2>
 <form id="addForm"><div class="row"><div><label for="itemName">Item name</label><input id="itemName" placeholder="e.g. Floral cardigan" required maxlength="60"></div><div><label for="category">Category</label><select id="category"><option>Tops</option><option>Bottoms</option><option>Dresses</option><option>Outerwear</option><option>Shoes</option><option>Accessories</option><option>Bags</option></select></div></div>
-<label for="photo">Choose a photo</label><input id="photo" type="file" accept="image/*" required><p class="hint">Choose an image from your device. Your closet is saved in this browser on this device.</p><button class="btn primary" type="submit" id="addButton">＋ Add to Closet</button></form></div>
+<label for="photo">Choose a photo</label><input id="photo" type="file" accept="image/*" required><p class="hint">Choose an image from your device. Your pieces are saved to your private account and sync across devices.</p><button class="btn primary" type="submit" id="addButton">＋ Add to Closet</button></form></div>
 <div class="paper"><h2>Your pieces</h2><div id="closetItems" class="items"><p class="empty">Your closet is waiting for its first piece.</p></div></div>
 </section>
 <section id="outfits" class="panel"><div class="paper"><h2>Create an outfit</h2><div class="row"><div><label for="style">Vintage mood</label><select id="style"><option>70s vintage</option><option>90s vintage</option><option>Romantic vintage</option><option>Cottagecore</option><option>Dark academia</option><option>Casual vintage</option></select></div><div><label for="occasion">Occasion</label><select id="occasion"><option>Casual / Everyday</option><option>School</option><option>Work / Office</option><option>Date Night / Evening</option><option>Formal / Special Event</option></select></div></div><button class="btn primary" id="generate">✨ Make me an outfit</button><div id="generated"></div></div></section>
@@ -23,6 +23,7 @@
 </div></div></main><div id="toast" class="toast"></div>
 <script>
 const API='https://api.charleyharris.com';
+let sessionToken='';
 let currentUser=null;
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
 async function api(path,options={}){const headers={...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}),...(sessionToken?{Authorization:'Bearer '+sessionToken}:{}),...(options.headers||{})};const res=await fetch(API+path,{...options,credentials:'include',headers});const isJson=res.headers.get('content-type')?.includes('application/json');let data=null;if(isJson){try{data=await res.json()}catch{data=null}}if(!res.ok)throw new Error(data?.error||('Request failed ('+res.status+').'));return data||{}}
