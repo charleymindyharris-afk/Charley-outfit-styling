@@ -18,7 +18,7 @@
 <label for="photo">Choose a photo</label><input id="photo" type="file" accept="image/*" required><p class="hint">Choose an image from your device. Your closet is saved in this browser on this device.</p><button class="btn primary" type="submit" id="addButton">＋ Add to Closet</button></form></div>
 <div class="paper"><h2>Your pieces</h2><div id="closetItems" class="items"><p class="empty">Your closet is waiting for its first piece.</p></div></div>
 </section>
-<section id="outfits" class="panel"><div class="paper"><h2>Create an outfit</h2><div class="row"><div><label for="style">Vintage mood</label><select id="style"><option>70s vintage</option><option>90s vintage</option><option>Romantic vintage</option><option>Cottagecore</option><option>Dark academia</option><option>Casual vintage</option></select></div><div><label for="occasion">Occasion</label><select id="occasion"><option>Everyday</option><option>School</option><option>Going out</option><option>Cozy day</option><option>Special occasion</option></select></div></div><button class="btn primary" id="generate">✨ Make me an outfit</button><div id="generated"></div></div></section>
+<section id="outfits" class="panel"><div class="paper"><h2>Create an outfit</h2><div class="row"><div><label for="style">Vintage mood</label><select id="style"><option>70s vintage</option><option>90s vintage</option><option>Romantic vintage</option><option>Cottagecore</option><option>Dark academia</option><option>Casual vintage</option></select></div><div><label for="occasion">Occasion</label><select id="occasion"><option>Casual / Everyday</option><option>School</option><option>Work / Office</option><option>Date Night / Evening</option><option>Formal / Special Event</option></select></div></div><button class="btn primary" id="generate">✨ Make me an outfit</button><div id="generated"></div></div></section>
 <section id="favorites" class="panel"><div class="paper"><h2>Saved outfits</h2><div id="savedOutfits"></div></div></section>
 </div></div></main><div id="toast" class="toast"></div>
 <script>\nconst API='https://api.charleyharris.com';
@@ -88,11 +88,69 @@ function hairPairing(style,selected){
   const hairItem=selected.find(x=>/hair|ribbon|bow|scrunchie|clip|headband|scarf/.test(itemWords(x)));
   return choose(pool)+(hairItem?' · Pair it with your '+hairItem.name+'.':'');
 }
-function occasionScore(x,occasion){const w=itemWords(x);const rules={'Everyday':['denim','tee','cotton','cardigan','sneaker','casual'],'School':['cardigan','sweater','vest','shirt','jeans','trouser','sneaker','loafer','backpack'],'Going out':['blouse','skirt','dress','jacket','boot','bag','lace','velvet'],'Cozy day':['sweater','cardigan','hoodie','knit','soft','jeans','sneaker'],'Special occasion':['dress','blouse','skirt','heels','boot','jewelry','lace','velvet','blazer']};return (rules[occasion]||rules.Everyday).filter(k=>w.includes(k)).length*2}
+function occasionScore(x,occasion,style){
+ const w=itemWords(x);
+ const rules={
+ '70s vintage':{
+  'Casual / Everyday':['ribbed','ringer','tee','high-waisted','flare','jeans','platform','clogs'],
+  'School':['crochet','vest','tee','corduroy','flares','retro','sneakers'],
+  'Work / Office':['corduroy','blazer','pussy-bow','blouse','wide-leg','trousers','loafers'],
+  'Date Night / Evening':['velvet','wrap','suede','mini','knee-high','go-go','boots'],
+  'Formal / Special Event':['floor-length','printed','chiffon','maxi','statement','gold','jewelry']
+ },
+ '90s vintage':{
+  'Casual / Everyday':['oversized','band','tee','baggy','light-wash','jeans','retro','sneakers'],
+  'School':['plaid','flannel','baby','tee','relaxed','denim','canvas','sneakers'],
+  'Work / Office':['fitted','turtleneck','straight-leg','trousers','chunky','loafers'],
+  'Date Night / Evening':['silk','spaghetti-strap','slip','dress','leather','blazer','strappy','heels'],
+  'Formal / Special Event':['minimalist','satin','column','gown','choker','sleek','updo']
+ },
+ 'Romantic vintage':{
+  'Casual / Everyday':['puff-sleeve','cotton','blouse','floral','midi','skirt','ballet','flats'],
+  'School':['soft','knit','cardigan','lace-trim','cami','flowing','midi','mary','janes'],
+  'Work / Office':['victorian','high-neck','blouse','tailored','trousers','structured','cardigan'],
+  'Date Night / Evening':['lace-up','corset','sheer','blouse','flowing','satin','skirt'],
+  'Formal / Special Event':['tiered','tulle','lace','tea-length','gown','pearl','earrings']
+ },
+ 'Cottagecore':{
+  'Casual / Everyday':['linen','pinafore','peasant','top','leather','boots'],
+  'School':['chunky','knit','cardigan','tiered','cotton','skirt','slouchy','socks','lace-up','boots'],
+  'Work / Office':['embroidered','cardigan','pleated','linen','trousers','classic','flats'],
+  'Date Night / Evening':['smocked','floral','sundress','cropped','knit','shrug','woven','bag'],
+  'Formal / Special Event':['flowing','embroidered','linen','cotton','maxi','dress','ribbon','ties']
+ },
+ 'Dark academia':{
+  'Casual / Everyday':['turtleneck','sweater','corduroy','pants','leather','satchel'],
+  'School':['cable-knit','sweater','vest','button-down','pleated','pants','oxfords'],
+  'Work / Office':['tailored','tweed','blazer','crisp','collared','shirt','wool','trousers','loafers'],
+  'Date Night / Evening':['black','mock-neck','houndstooth','trousers','long','wool','coat'],
+  'Formal / Special Event':['tailored','velvet','blazer','pleated','dress','pants','dark','midi']
+ },
+ 'Casual vintage':{
+  'Casual / Everyday':['vintage','graphic','sweatshirt','straight-leg','jeans','canvas','sneakers'],
+  'School':['collegiate','crewneck','straight-leg','jeans','worn-in','sneakers'],
+  'Work / Office':['striped','button-down','relaxed','chinos','lightweight','cardigan','loafers'],
+  'Date Night / Evening':['fitted','knit','henley','dark-wash','vintage','denim','ankle','boots'],
+  'Formal / Special Event':['tailored','vintage-cut','jumpsuit','crisp','button-down','dress','slacks']
+ }};
+ const terms=(rules[style]&&rules[style][occasion])||[];
+ return terms.reduce((n,k)=>n+(w.includes(k)?3:0),0);
+}
+function occasionInspiration(style,occasion){
+ const plans={
+ '70s vintage':{'Casual / Everyday':'Ribbed ringer tee, high-waisted flare jeans and platform clogs.','School':'Crocheted vest over a tee, corduroy flares and retro sneakers.','Work / Office':'Corduroy blazer, pussy-bow blouse, wide-leg trousers and loafers.','Date Night / Evening':'Velvet wrap top, suede mini skirt and knee-high go-go boots.','Formal / Special Event':'Floor-length printed chiffon maxi dress with statement gold jewelry.'},
+ '90s vintage':{'Casual / Everyday':'Oversized band tee, baggy light-wash jeans and retro sneakers.','School':'Oversized plaid flannel over a baby tee, relaxed denim and canvas sneakers.','Work / Office':'Fitted turtleneck, straight-leg trousers and chunky loafers.','Date Night / Evening':'Silk spaghetti-strap slip dress with a leather blazer and strappy heels.','Formal / Special Event':'Minimalist satin column gown with a choker and sleek updo.'},
+ 'Romantic vintage':{'Casual / Everyday':'Puff-sleeve cotton blouse, floral midi skirt and ballet flats.','School':'Soft knit cardigan over a lace-trim cami, flowing midi skirt and Mary Janes.','Work / Office':'Victorian high-neck blouse, tailored trousers and a structured cardigan.','Date Night / Evening':'Lace-up corset top over a sheer blouse with a flowing satin skirt.','Formal / Special Event':'Tiered tulle or lace tea-length gown with pearl drop earrings.'},
+ 'Cottagecore':{'Casual / Everyday':'Linen pinafore over a peasant top with worn-in leather boots.','School':'Chunky knit cardigan, tiered cotton skirt, slouchy socks and lace-up boots.','Work / Office':'Embroidered cardigan, pleated linen trousers and classic flats.','Date Night / Evening':'Smocked floral sundress with a cropped knit shrug and woven bag.','Formal / Special Event':'Flowing embroidered linen or cotton maxi dress with ribbon ties.'},
+ 'Dark academia':{'Casual / Everyday':'Turtleneck sweater, corduroy pants and vintage leather satchel.','School':'Cable-knit sweater vest over a button-down, pleated pants and oxfords.','Work / Office':'Tailored tweed blazer, crisp collared shirt, wool trousers and loafers.','Date Night / Evening':'Black mock-neck top, houndstooth trousers and a long wool coat.','Formal / Special Event':'Tailored velvet blazer with pleated dress pants or a dark midi dress.'},
+ 'Casual vintage':{'Casual / Everyday':'Vintage graphic sweatshirt, straight-leg jeans and canvas sneakers.','School':'Vintage collegiate crewneck, straight-leg jeans and worn-in sneakers.','Work / Office':'Striped button-down, relaxed chinos, lightweight cardigan and loafers.','Date Night / Evening':'Fitted knit henley, dark-wash vintage denim and ankle boots.','Formal / Special Event':'Tailored vintage-cut jumpsuit or crisp button-down with dress slacks.'}
+ };
+ return plans[style]?.[occasion]||'Choose coordinated pieces from your closet that suit this occasion.';
+}
 function styleInspiration(style){const notes={'70s vintage':'Bohemian freedom, disco glamour and earthy Americana: high-waisted flares, maxi skirts, peasant blouses, oversized collars, suede, corduroy, crochet, geometric or floral prints. Try a fitted ribbed turtleneck or bell-sleeve blouse under a fringed suede jacket, shearling coat or crochet vest. Palette: burnt orange, mustard, avocado, rust, chocolate and warm cream.','90s vintage':'Effortless grunge, minimalist streetwear and preppy nostalgia: relaxed baggy bottoms, fitted tops, slip dresses and straight-leg light denim. Try a baby tee under a slip dress or overalls, or oversized plaid flannel over a graphic tee. Palette: faded denim, charcoal, washed black, burgundy, forest green and optic white.','Romantic vintage':'Victorian, Edwardian and 1940s–50s inspired softness: flowing midi or maxi shapes, lace, puff sleeves, sweetheart necklines, corset details and chiffon. Try a corset over a billowy blouse or a cropped bolero over a floral dress. Palette: antique ivory, dusty rose, champagne, lavender, muted sage and deep wine.','Cottagecore':'Nature-inspired countryside charm with linen, cotton and wool: prairie dresses, tiered skirts and smocked tops. Try a pinafore over a puff-sleeve blouse or a chunky cardigan over a floral dress. Palette: oatmeal, buttercream, moss, terracotta, cornflower blue and walnut.','Dark academia':'Scholarly collegiate tailoring with tweed, houndstooth, wool and corduroy: pleated trousers, midi skirts and Oxford-inspired pieces. Try a collared shirt under an argyle or cable-knit vest, then a herringbone blazer. Palette: espresso, charcoal, black, camel, oxblood, forest green and parchment.','Casual vintage':'Wearable thrifted retro staples: straight-leg jeans, collegiate sweatshirts, striped tees, casual trousers, retro sneakers and loafers. Try a graphic tee or henley with high-waisted jeans and an open chambray shirt or cardigan. Palette: indigo, heather gray, faded navy, khaki, brick red and off-white.'};return notes[style]||'A coordinated vintage-inspired look.'}
 function buildOutfit(pieces,style,occasion){
  const get=cat=>pieces.filter(x=>x.category===cat),tops=get('Tops'),bottoms=get('Bottoms'),dresses=get('Dresses'),used=new Set(),selected=[];
- const score=x=>styleScore(x,style)*3+occasionScore(x,occasion),use=x=>{if(x&&!used.has(x.id)){selected.push(x);used.add(x.id)}};
+ const score=x=>styleScore(x,style)*3+occasionScore(x,occasion,style),use=x=>{if(x&&!used.has(x.id)){selected.push(x);used.add(x.id)}};
  const bestDress=dresses.reduce((m,x)=>Math.max(m,score(x)),-999),bestTop=tops.reduce((m,x)=>Math.max(m,score(x)),-999),bestBottom=bottoms.reduce((m,x)=>Math.max(m,score(x)),-999);
  const dressMode=dresses.length&&(!tops.length||!bottoms.length||bestDress>=bestTop+bestBottom+1);
  if(dressMode)use(variedPick(dresses,score,used));else{
@@ -106,7 +164,7 @@ function buildOutfit(pieces,style,occasion){
  if(extras.length)use(variedPick(extras,x=>score(x)+(base?colorScore(x,base)*2:0),used));
  return selected;
 }
-function outfitReason(items,style,occasion){const colours=[...new Set(items.map(getColor).filter(x=>x!=='neutral'))],layers=items.some(isLongSleeve)&&items.some(isShortSleeve);let s='This outfit follows '+style+' inspiration: '+styleInspiration(style)+' It was chosen for '+occasion.toLowerCase()+' using the style clues in your item names and categories.';if(colours.length)s+=' The colours '+colours.join(', ')+' create a coordinated palette.';if(layers)s+=' The long-sleeve layer sits underneath the short-sleeve top.';if(items.some(x=>x.category==='Shoes'))s+=' The shoes help make the outfit feel finished and suitable for going out.';if(items.some(x=>x.category==='Accessories'||x.category==='Bags'))s+=' The accessory adds a finishing detail.';return s}
+function outfitReason(items,style,occasion){const colours=[...new Set(items.map(getColor).filter(x=>x!=='neutral'))],layers=items.some(isLongSleeve)&&items.some(isShortSleeve);let s='Style-and-occasion inspiration: '+occasionInspiration(style,occasion)+' The generator chose from your closet using the item names and categories, with '+style+' style clues in mind.';if(colours.length)s+=' The colours '+colours.join(', ')+' help coordinate the palette.';if(layers)s+=' The long-sleeve layer sits underneath the short-sleeve top.';if(items.some(x=>x.category==='Shoes'))s+=' Shoes complete the combination.';if(items.some(x=>x.category==='Accessories'||x.category==='Bags'))s+=' An accessory adds a finishing detail.';return s}
 document.getElementById('generate').onclick=async()=>{
   const pieces=await allPieces();
   const style=document.getElementById('style').value;
