@@ -163,7 +163,8 @@ function buildOutfit(pieces,style,occasion){
   const base=selected[0];if(bottoms.length)use(variedPick(bottoms,x=>score(x)+(base?colorScore(base,x)*2+fitBalanceScore(base,x):0),used));if(!selected.length&&dresses.length)use(variedPick(dresses,score,used));
  }
  const base=selected[0],outer=get('Outerwear'),shoes=get('Shoes'),extras=[...get('Accessories'),...get('Bags')];
- if(outer.length)use(variedPick(outer,x=>score(x)+(base?colorScore(x,base)*2:0),used));
+ const safeOuter=outer.filter(x=>!isBulky(x)&&!(base&&isTightOrFitted(base)&&/chunky|bulky|thick knit|heavy knit|thick sweater|oversized sweater|puffer|sherpa|heavy coat/.test(itemWords(x))));
+ if(safeOuter.length)use(variedPick(safeOuter,x=>score(x)+(base?colorScore(x,base)*2+fitBalanceScore(base,x):0),used));
  if(shoes.length)use(variedPick(shoes,x=>score(x)+(base?colorScore(x,base)*2:0),used));
  if(extras.length)use(variedPick(extras,x=>score(x)+(base?colorScore(x,base)*2:0),used));
  return selected;
